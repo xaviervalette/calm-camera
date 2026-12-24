@@ -1,0 +1,7 @@
+{
+  "description": "A modern third-person camera made against motion sickness: further back, turned only by the right stick, steady through wrench swings and jumps. Replaces Modern Controls.",
+  "tags": ["camera", "controls", "accessibility"],
+  "impact": ["gameplay"],
+  "links": { "bugs": "https://github.com/xaviervalette/calm-camera/issues" },
+  "aiAssisted": true
+}

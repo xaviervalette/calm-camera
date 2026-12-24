@@ -1,0 +1,54 @@
+# Calm Camera
+
+A modern third-person camera for Ratchet & Clank on [OpenRAC](https://github.com/OpenRAC/OpenRAC), made against motion sickness.
+
+- **Only the right stick turns it.** Running sideways no longer swings the view, and the camera stops when you let go, without swinging back.
+- **Steady through attacks.** Small steps, such as wrench swings, don't move it.
+- **Steady through jumps.** It keeps its height while Ratchet jumps and eases to the new ground when he lands.
+- **Further back.** 140 % of the game's own distance by default. It comes nearer only when a wall is in the way.
+
+## Needs
+
+- Ratchet & Clank, **NTSC-U** disc (SCUS-97199). The PAL disc is not supported.
+- OpenRAC with mod interface 1.42 or newer.
+- **Modern Controls turned off.** Calm Camera handles the right stick itself, so the two conflict.
+
+## Install
+
+In the launcher, open **Mods**, choose **Add from a link** and paste `https://github.com/xaviervalette/calm-camera`. Changes to mods count from the next game start.
+
+## Settings
+
+| Setting | Default | |
+|---|---|---|
+| Calm Camera | on | Off: the game's own camera |
+| Distance | 140 % | 100 is the game's own distance |
+| Horizontal speed | 150 °/s | With the stick pushed fully |
+| Vertical speed | 90 °/s | With the stick pushed fully |
+| Steadiness | 100 % | How far Ratchet can move before the camera follows. 0 sticks to him |
+| Steady jumps | on | Keeps the camera's height during jumps |
+
+The game's own invert options apply. First person, scenes, vehicles and magnetic ground keep the game's camera.
+
+## Known limits
+
+- Close to walls the camera comes very near Ratchet.
+- Falling off a ledge can move the camera abruptly.
+- Modern Controls' pause-menu slider and first-person aim speed are not replaced.
+- Tested on macOS (Apple silicon) only, on a few levels. The other platforms' builds have not been played.
+
+## Build
+
+Needs CMake 3.20+, Ninja, a C++17 compiler and Python 3.
+
+```sh
+python3 tools/fetch_sdk.py
+cmake -S . -B build -G Ninja
+cmake --build build
+```
+
+## Credits and license
+
+GPL-3.0-or-later ([LICENSE](LICENSE)). Game addresses and structure offsets come from the sources of OpenRAC's Keyboard and mouse, Modern Controls (Moritz Wallinger) and Lock-strafe (Keros), all GPL-3.0-or-later. The build workflow and `tools/fetch_sdk.py` are from OpenRAC's mod SDK (MIT).
+
+Made with AI assistance (Claude). Not affiliated with Sony or Insomniac Games. It contains no game files.
