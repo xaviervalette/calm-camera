@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <memory>
+#include <utility>
 
 #include "openrac/games/rac1.hpp"
 #include "openrac/mod.hpp"
@@ -34,12 +35,19 @@ constexpr std::uint32_t kCurrent = 0x180u, kCameraData = 0x70u, kCameraId = 0x86
 constexpr std::uint32_t kEye = 0x00u, kOrbit = 0x130u, kOrbitSmooth = 0x140u, kLocks = 0x1B8u;
 constexpr std::uint32_t kHeroPos = 0x80u, kHeroState = 0x2084u;
 constexpr std::uint32_t kHeroVehicle = 0x20A4u, kHeroFrame = 0x20B3u;
+constexpr std::uint32_t kHeroBody = 0x2080u, kHeroItems = 0x1090u;  // his moby, his items' mobys
+constexpr std::uint32_t kMobyState = 0x20u, kMobyAlpha = 0x23u;
+constexpr std::uint8_t kSolid = 0x80;
 
 constexpr float kOwnDistance = 4.64f;   // the game's
 constexpr float kPivotHeight = 1.7f;    // the point looked at, above his feet
 constexpr float kFirstPitch = 12 * kDegree, kMinPitch = -20 * kDegree, kMaxPitch = 65 * kDegree;
 constexpr float kDeadzone = 0.12f;
 constexpr float kMargin = 0.3f;         // kept between the camera and a wall
+constexpr float kNearest = 0.35f;       // never nearer to the point looked at
+constexpr float kTight = 3.2f;          // less room than this: try from higher up
+constexpr float kMaxAim = 40 * kDegree; // how far it looks down after him
+constexpr int kHold = 25;               // ticks a way out has to stay free
 constexpr float kNarrow = 0.35f, kWide = 1.1f;  // the circles Ratchet moves freely in
 constexpr int kBlend = 18;              // ticks between the game's camera and this one
 
@@ -80,12 +88,22 @@ struct State {
     // The right stick, -1..1, after the dead zone and the curve.
     float stick_x = 0, stick_y = 0;
     // The camera.
-    bool on = false;
+    bool on = false, frozen = false;
     std::uint32_t tick = 0, last = 0;
     float yaw = 0, pitch = kFirstPitch, yaw_rate = 0, pitch_rate = 0;
     Spring x, y, z;
     V hero, anchor;        // where he was; the point the springs go to
     float boom = 6.5f;     // the distance now
+    float zoom = 0;        // its speed, a proportion a tick
+    int hold = 0;          // ticks before it may grow again
+    Spring lift;           // extra tilt for want of room
+    bool buried = false;   // the camera went through a wall or the ground
+    V eye;                 // where it was
+    bool falling = false, watching = false;  // he falls; the camera stays up and watches
+    float z_before = 0;    // the followed height a tick ago
+    Spring aim;            // looking down after him in a long fall
+    float slack = 1;       // how much of the followed point's lag the walls allow
+    std::uint8_t alpha = kSolid;  // Ratchet's, as this mod left it
     float circle = kNarrow; // how far he may stray before the camera follows
     int blend = 0;         // ticks left of the blend from the game's camera
 };
@@ -120,11 +138,17 @@ bool airborne(std::int32_t state) {
     return state == 7 || state == 9 || state == 11 || state == 14 || state == 20;
 }
 
+void fade(float distance);
+
 void let_go() {
     if (g->on) {
+        fade(1e3f);
         g->mod->camera_release();
         g->mod->camera_visibility_bypass(false);
         g->on = false;
+        // The pause menu or the weapon wheel freezes the game: afterwards carry on as it was.
+        g->frozen = g->enabled && g->mod->loaded_level() >= 0
+                    && g->mod->play_status().phase == OPENRAC_PLAY_MENU;
     }
 }
 
@@ -163,6 +187,9 @@ void start(std::uint32_t data, V hero) {
     g->anchor = g->hero = hero;
     g->x.snap(hero.x), g->y.snap(hero.y), g->z.snap(hero.z);
     g->boom = g->distance;
+    g->zoom = 0, g->hold = 0, g->slack = 1, g->buried = false;
+    g->lift.snap(0), g->aim.snap(0);
+    g->falling = g->watching = false, g->z_before = hero.z;
     V eye, forward;
     g->blend = own_view(data, eye, forward) ? kBlend : 0;
 }
@@ -174,6 +201,7 @@ void follow(V hero, std::int32_t state) {
         g->anchor = hero;
         g->x.snap(hero.x), g->y.snap(hero.y), g->z.snap(hero.z);
     }
+    g->falling = hero.z - g->hero.z < -0.12f && hero.z - g->hero.z > -3.f;
     g->hero = hero;
 
     // Sideways: he moves freely in a small circle, wider while he swings the wrench.
@@ -236,29 +264,105 @@ void turn(std::uint32_t data) {
     g->pitch = std::clamp(g->pitch + g->pitch_rate * kTick, kMinPitch, kMaxPitch);
 }
 
-// The distance the walls leave, taken at once when they close in and given back slowly.
-void reach(V pivot, V back) {
-    const V left{-std::sin(g->yaw), std::cos(g->yaw), 0};
-    const V end = pivot + back * (g->distance + kMargin);
+// How far back a view at this heading and pitch may sit from the pivot before a wall.
+float room(V pivot, float yaw, float pitch) {
     const float all = g->distance + kMargin;
-    const float middle = clear(pivot, end) * all - kMargin;
-    float room = middle;
-    for (const V side : {left * 0.35f, left * -0.35f, V{0, 0, 0.3f}, V{0, 0, -0.3f}}) {
-        // Only where the side ray can start: beside a wall it would begin inside it.
-        if (clear(pivot, pivot + side) == 1) {
-            room = std::min(room, clear(pivot + side, end + side) * all - kMargin);
+    return std::max(clear(pivot, pivot - looking(yaw, pitch) * all) * all - kMargin, 0.f);
+}
+
+// He drops past an edge that would come between: the camera stays up there and watches him go down.
+void watch_fall(V hero, V head) {
+    const float lag = g->z.at - hero.z;
+    if (g->falling) {
+        const V now{g->x.at, g->y.at, g->z.at + kPivotHeight};
+        const float held = g->z_before;
+        if (!g->watching && lag > 0.5f && room(now, g->yaw, g->pitch + g->lift.at) < g->boom * 0.75f) {
+            const V up{now.x, now.y, held + kPivotHeight};
+            g->watching = room(up, g->yaw, g->pitch + g->lift.at) >= g->boom * 0.75f;
+        }
+        if (g->watching) {
+            g->z.snap(held);
+        }
+    } else if (g->watching) {
+        g->watching = false;
+        // A long way down: a clean cut to behind him, rather than a dive through the rock.
+        if (lag > 5.f) {
+            g->z.snap(hero.z);
+            g->lift.snap(0), g->aim.snap(0);
+            g->boom = std::clamp(room(head, g->yaw, g->pitch), kNearest, g->distance);
+            g->zoom = 0, g->buried = false;
         }
     }
-    // Feelers to both sides: near a wall the camera starts coming in before it gets there.
-    for (const float turn : {0.18f, -0.18f}) {
-        const float c = std::cos(turn), n = std::sin(turn);
-        const V side{back.x * c - back.y * n, back.x * n + back.y * c, back.z};
-        const float free = clear(pivot, pivot + side * all) * all - kMargin;
-        room = std::min(room, free + (g->distance - free) * 0.4f);
+    g->z_before = g->z.at;
+}
+
+// The distance and the tilt the walls leave. Both change at a limited speed that itself builds up,
+// so a wall is a glide and never a cut: for a moment it may hide him instead.
+void reach(V pivot) {
+    // Little room at this tilt: look for more from higher up, over a ledge or along a wall.
+    const float flat = room(pivot, g->yaw, g->pitch);
+    float lift = 0, best = flat;
+    if (flat < kTight) {
+        for (int step = 1; step <= 6; ++step) {
+            const float up = step * 9 * kDegree;
+            if (g->pitch + up > kMaxPitch) {
+                break;
+            }
+            const float there = room(pivot, g->yaw, g->pitch + up);
+            if (there > best * 1.25f) {
+                best = there, lift = up;
+            }
+        }
     }
-    room = std::clamp(room, 0.6f, g->distance);
-    g->boom += (room - g->boom) * (room < g->boom ? 0.35f : 0.05f);
-    g->boom = std::min(g->boom, std::max(middle, 0.6f));
+    g->lift.follow(lift, lift > g->lift.at ? 0.45f : 0.9f);
+
+    const float pitch = g->pitch + g->lift.at;
+    const float hard = std::clamp(room(pivot, g->yaw, pitch), kNearest, g->distance);
+    // Feelers to both sides see a wall coming; the further out, the less they count. They only
+    // ever ask for a slow approach, so a post or a rail passing by hardly shows.
+    float soft = hard;
+    for (const auto& [turn, weight] : {std::pair{0.08f, 0.6f}, {0.16f, 0.4f}, {0.26f, 0.2f}}) {
+        for (const float side : {turn, -turn}) {
+            const float free = std::max(room(pivot, g->yaw + side, pitch), kNearest);
+            soft = std::min(soft, hard + (free - hard) * weight);
+        }
+    }
+    // Back out only once the way has been free for a while: no pumping along a row of pillars.
+    g->hold = soft < g->boom * 1.02f ? kHold : std::max(g->hold - 1, 0);
+
+    // The speed is a proportion of the distance a tick, which is how the eye takes a zoom.
+    float wanted = std::log(soft / g->boom) * 0.2f;
+    // Merely out of sight behind something, the camera can take its time; inside rock it cannot.
+    const float nearer = hard >= g->boom ? -0.03f : g->buried ? -0.20f : -0.10f;
+    wanted = std::clamp(wanted, nearer, g->hold > 0 ? 0.f : 0.012f);
+    const float gain = g->buried ? 0.05f : std::fabs(wanted) > std::fabs(g->zoom) ? 0.016f : 0.025f;
+    g->zoom += std::clamp(wanted - g->zoom, -gain, gain);
+    g->boom = std::clamp(g->boom * std::exp(g->zoom), kNearest, g->distance);
+}
+
+// Ratchet, and what he carries, seen through when the camera is right behind him.
+void fade(float distance) {
+    const float solid = std::clamp((distance - 0.9f) / (2.1f - 0.9f), 0.f, 1.f);
+    const auto alpha = static_cast<std::uint8_t>(0x28 + (kSolid - 0x28) * solid);
+    if (alpha == kSolid && g->alpha == kSolid) {
+        return;
+    }
+    const auto hero = g->mod->relocate(kHero);
+    auto paint = [&](std::uint32_t field) {
+        const auto moby = read<std::uint32_t>(hero + field);
+        // Only what is as solid as this mod left it: the game fades him itself now and then.
+        if (valid(moby) && read<std::uint8_t>(moby + kMobyState) < 0x80
+            && read<std::uint8_t>(moby + kMobyAlpha) == g->alpha) {
+            write<std::uint8_t>(moby + kMobyAlpha, alpha);
+        }
+    };
+    paint(kHeroBody);
+    for (std::uint32_t slot = 0; slot < 7; ++slot) {
+        for (const std::uint32_t part : {0x0u, 0x4u, 0xCu}) {
+            paint(kHeroItems + slot * 0x50u + part);
+        }
+    }
+    g->alpha = alpha;
 }
 
 // The game's own camera underneath, on the same heading, so that what reads it agrees.
@@ -326,28 +430,44 @@ void update(std::uint32_t camera) {
         let_go();
         return;
     }
-    // One run a tick; after a gap (a scene, first person) start again from the game's view.
+    // One run a tick. After a scene or first person start again from the
+    // game's view. After a mere freeze (a menu, the weapon wheel's pause) carry on as it was.
     if (g->on && g->last == g->tick) {
         return;
     }
-    if (!g->on || g->tick - g->last > 2) {
+    if (!g->on && !(g->frozen && length(hero - g->hero) < 0.5f)) {
         start(data, hero);
     }
     g->last = g->tick;
+    g->frozen = false;
 
     turn(data);
     follow(hero, read<std::int32_t>(g->mod->relocate(kHero) + kHeroState));
-    const V forward = looking(g->yaw, g->pitch);
-    V pivot{g->x.at, g->y.at, g->z.at + kPivotHeight};
     // The followed point trails him: never through a wall.
     const V head = hero + V{0, 0, kPivotHeight};
+    watch_fall(hero, head);
+    V pivot{g->x.at, g->y.at, g->z.at + kPivotHeight};
     const float open = clear(head, pivot);
-    if (open < 1) {
-        pivot = head + (pivot - head) * (open * 0.8f);
+    const float slack = open < 1 ? open * 0.8f : 1.f;
+    g->slack += (slack - g->slack) * (slack < g->slack ? 0.25f : 0.05f);
+    pivot = head + (pivot - head) * g->slack;
+    reach(pivot);
+    const float tilt = g->pitch + g->lift.at;
+    const V eye = pivot - looking(g->yaw, tilt) * g->boom;
+    const float below = std::max(pivot.z - head.z - 1.5f, 0.f);
+    g->aim.follow(std::min(std::atan2(below, std::max(g->boom, 1.f)), kMaxAim), 0.35f);
+    const V forward = looking(g->yaw, std::min(tilt + g->aim.at, 80 * kDegree));
+    if (clear(pivot, eye) == 1) {
+        g->buried = false;
+    } else if (length(eye - g->eye) < 1.5f && clear(g->eye, eye) < 1) {
+        g->buried = true;
     }
-    reach(pivot, forward * -1.f);
+    g->eye = eye;
     turn_own_camera(data, hero);
-    show(data, pivot - forward * g->boom, forward);
+    show(data, eye, forward);
+    if (g->on) {
+        fade(length(eye - head));
+    }
 }
 
 void pad(int port, std::uint8_t* report, int size) {
@@ -411,7 +531,7 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("calm-camera", "0.2.0", load)
+OPENRAC_MOD_CPP("calm-camera", "0.3.0", load)
 
 extern "C" OPENRAC_MOD_EXPORT void openrac_mod_unload() {
     if (g) {

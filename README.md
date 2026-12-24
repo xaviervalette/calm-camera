@@ -5,7 +5,9 @@ A modern third-person camera for Ratchet & Clank on [OpenRAC](https://github.com
 - **Only the right stick turns it.** Running sideways no longer swings the view, and the camera stops when you let go, without swinging back.
 - **Steady through attacks.** Small steps, such as wrench swings, don't move it.
 - **Steady through jumps.** It keeps its height while Ratchet jumps and eases to the new ground when he lands.
-- **Further back.** 140 % of the game's own distance by default. It comes nearer only when a wall is in the way.
+- **Further back.** 125 % of the game's own distance by default.
+- **Gentle near walls.** It glides in instead of jumping, tilts up when there is little room, and Ratchet turns see-through when it is right behind him.
+- **Calm falls.** When Ratchet drops past an edge, it stays up there and watches him go down.
 
 ## Needs
 
@@ -23,7 +25,7 @@ In the launcher, open **Mods**, choose **Add from a link** and paste `https://gi
 | Setting | Default | |
 |---|---|---|
 | Calm Camera | on | Off: the game's own camera |
-| Distance | 140 % | 100 is the game's own distance |
+| Distance | 125 % | 100 is the game's own distance |
 | Horizontal speed | 150 °/s | With the stick pushed fully |
 | Vertical speed | 90 °/s | With the stick pushed fully |
 | Steadiness | 100 % | How far Ratchet can move before the camera follows. 0 sticks to him |
@@ -33,8 +35,7 @@ The game's own invert options apply. First person, scenes, vehicles and magnetic
 
 ## Known limits
 
-- Close to walls the camera comes very near Ratchet.
-- Falling off a ledge can move the camera abruptly.
+- In very narrow places the camera still comes near Ratchet, and a wall may hide him for a moment.
 - Modern Controls' pause-menu slider and first-person aim speed are not replaced.
 - Tested on a few levels only.
 
