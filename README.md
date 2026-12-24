@@ -10,6 +10,7 @@ A modern third-person camera for Ratchet & Clank on [OpenRAC](https://github.com
 ## Needs
 
 - Ratchet & Clank, **NTSC-U** disc (SCUS-97199). The PAL disc is not supported.
+- A **Mac with Apple silicon**. There is no Windows, Linux, Android or Intel Mac version yet.
 - OpenRAC with mod interface 1.42 or newer.
 - **Modern Controls turned off.** Calm Camera handles the right stick itself, so the two conflict.
 
@@ -35,7 +36,7 @@ The game's own invert options apply. First person, scenes, vehicles and magnetic
 - Close to walls the camera comes very near Ratchet.
 - Falling off a ledge can move the camera abruptly.
 - Modern Controls' pause-menu slider and first-person aim speed are not replaced.
-- Tested on macOS (Apple silicon) only, on a few levels. The other platforms' builds have not been played.
+- Tested on a few levels only.
 
 ## Build
 

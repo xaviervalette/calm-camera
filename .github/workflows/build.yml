@@ -4,8 +4,7 @@
 # both: native mods are built from the top CMakeLists.txt, which makes every one of them; script
 # mods ("type": "script", docs/port/MODS.md section 11) are packaged as they are, with no build.
 #
-# Each push and pull request: every native mod built and tested on Windows, Linux and macOS, and
-# built for Android, against the SDK sdk.lock pins (tools/fetch_sdk.py), each platform's build
+# Each push and pull request: every native mod built and tested on macOS (Apple silicon) against the SDK sdk.lock pins (tools/fetch_sdk.py), each platform's build
 # packaged as <id>-<version>-<platform>.zip and the platforms joined into <id>-<version>.zip; every
 # script mod packaged as <id>-<version>.zip; and SHA256SUMS over them all: the run's artifacts. A tag
 # v<version> (or <id>-v<version>) also publishes them on that release, which is what OpenRAC's
@@ -71,31 +70,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Visual Studio's compiler, x64, with Ninja in its environment (Set up MSVC below).
-          - name: windows-x86_64
-            os: windows-2025
-          # Ubuntu 22.04, the oldest the runners offer: a library built here needs glibc 2.35 or
-          # later, what the launcher's Linux game needs too.
-          - name: linux-x86_64
-            os: ubuntu-22.04
-          - name: linux-aarch64
-            os: ubuntu-24.04-arm
-          # Apple silicon, and Intel cross-built on the same runner (one architecture per build).
+          # Apple silicon only for now: the one platform the mod has been played on. The other
+          # platforms' entries are in the SDK's template (sdk/template/.github/workflows/build.yml).
           - name: macos-arm64
             os: macos-15
             configure: -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-          - name: macos-x86_64
-            os: macos-15
-            configure: -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-            # An Intel build's tests cannot run on an Apple silicon runner without Rosetta.
-            skip_tests: true
-          # Android (OpenRAC's app, arm64): the runner's NDK, cross-built, no test run here.
-          - name: android-arm64
-            os: ubuntu-24.04
-            configure: >-
-              -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake
-              -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28
-            skip_tests: true
     defaults:
       run:
         shell: bash
