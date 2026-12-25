@@ -6,7 +6,9 @@ A modern third-person camera for Ratchet & Clank on [OpenRAC](https://github.com
 - **Steady through attacks.** Small steps, such as wrench swings, don't move it.
 - **Steady through jumps.** It keeps its height while Ratchet jumps and eases to the new ground when he lands.
 - **Further back.** 125 % of the game's own distance by default.
-- **Gentle near walls.** It glides in instead of jumping, tilts up when there is little room, and Ratchet turns see-through when it is right behind him.
+- **Smooth in water.** The same camera follows him into the water, afloat and diving, without changing view or crossing the surface back and forth.
+- **Soft starts and stops.** Turning and following both ease in and out.
+- **Gentle near walls.** It rises to look over obstacles before it moves closer, and Ratchet turns see-through when it is right behind him.
 - **Calm falls.** When Ratchet drops past an edge, it stays up there and watches him go down.
 
 ## Needs
