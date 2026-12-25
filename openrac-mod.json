@@ -2,7 +2,7 @@
   "format": 2,
   "id": "calm-camera",
   "name": "Calm Camera",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "author": "xaviervalette",
   "description": "A modern third-person camera: turned only by the right stick, steady through wrench swings and jumps. Replaces Modern Controls.",
   "license": "GPL-3.0-or-later",
