@@ -3,11 +3,11 @@
 A modern third-person camera for Ratchet & Clank on [OpenRAC](https://github.com/OpenRAC/OpenRAC), made against motion sickness.
 
 - **Only the right stick turns it.** Running sideways no longer swings the view, and the camera stops when you let go, without swinging back.
-- **Steady through attacks.** Small steps, such as wrench swings, don't move it.
+- **Steady through attacks.** Wrench swings don't move it.
+- **Ratchet keeps his place.** He stays in the middle of the lower third; running, he gets a little ahead and the camera catches up.
 - **Steady through jumps.** It keeps its height while Ratchet jumps and eases to the new ground when he lands.
-- **Further back.** 125 % of the game's own distance by default.
 - **Smooth in water.** The same camera follows him into the water, afloat and diving, without changing view or crossing the surface back and forth.
-- **Soft starts and stops.** Turning and following both ease in and out.
+- **Modern stick.** Turning builds up over a third of a second and stops at once.
 - **Gentle near walls.** It rises to look over obstacles before it moves closer, and Ratchet turns see-through when it is right behind him.
 - **Calm falls.** When Ratchet drops past an edge, it stays up there and watches him go down.
 
@@ -27,13 +27,13 @@ In the launcher, open **Mods**, choose **Add from a link** and paste `https://gi
 | Setting | Default | |
 |---|---|---|
 | Calm Camera | on | Off: the game's own camera |
-| Distance | 125 % | 100 is the game's own distance |
-| Horizontal speed | 150 °/s | With the stick pushed fully |
-| Vertical speed | 90 °/s | With the stick pushed fully |
+| Distance | 100 % | 100 is the game's own distance |
+| Horizontal speed | 180 °/s | With the stick pushed fully |
+| Vertical speed | 110 °/s | With the stick pushed fully |
 | Steadiness | 100 % | How far Ratchet can move before the camera follows. 0 sticks to him |
 | Steady jumps | on | Keeps the camera's height during jumps |
 
-The game's own invert options apply. First person, scenes, vehicles and magnetic ground keep the game's camera.
+It is tuned for OpenRAC's Field of View at 90. The game's own invert options apply. First person, scenes, vehicles and magnetic ground keep the game's camera.
 
 ## Known limits
 

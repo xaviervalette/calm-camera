@@ -47,8 +47,8 @@ constexpr std::uint32_t kHeroWater = 0x2F0u, kUnderwater = 0x394u;  // the surfa
 constexpr float kDry = 0.5f;  // how far from the surface the eye stays
 
 constexpr float kOwnDistance = 4.64f;   // the game's
-constexpr float kPivotHeight = 1.7f;    // the point looked at, above his feet
-constexpr float kFirstPitch = 12 * kDegree, kMinPitch = -20 * kDegree, kMaxPitch = 65 * kDegree;
+constexpr float kPivotHeight = 1.55f;   // the point looked at, above his feet: he stands in the lower third
+constexpr float kFirstPitch = 10 * kDegree, kMinPitch = -20 * kDegree, kMaxPitch = 65 * kDegree;
 constexpr float kAimPitch = -50 * kDegree;  // how far up over the shoulder
 constexpr float kLevelTurn = 45 * kDegree;  // a second, where the level turns the camera
 constexpr float kDeadzone = 0.12f;
@@ -58,7 +58,13 @@ constexpr float kTight = 3.2f;          // less room than this: try from higher 
 constexpr float kMaxAim = 40 * kDegree; // how far it looks down after him
 constexpr int kLiftHold = 45;           // ticks the lower view has to stay free
 constexpr int kHold = 25;               // ticks a way out has to stay free
-constexpr float kNarrow = 0.35f, kWide = 1.1f;  // the circles Ratchet moves freely in
+constexpr float kNarrow = 0.06f, kWide = 1.1f;  // the circles Ratchet moves freely in
+// The stick, as measured on a recent game of the series: the speed builds up in a straight line and
+// stops almost at once.
+constexpr float kBuildUp = 0.33f, kBuildUpAim = 0.18f;  // seconds to the whole speed
+constexpr float kStop = 0.45f;          // the speed left a tick later
+// He runs off a little ahead of the camera, and it catches up when he stops.
+constexpr float kTrail = 4.f, kMostTrail = 1.2f;  // ticks behind; the most
 constexpr int kBlend = 50;              // ticks between a camera of the game's and this one
 constexpr int kLeave = 40;              // and back
 constexpr float kTilt = 32 * kDegree;   // a second: the most it tilts by itself
@@ -114,7 +120,7 @@ struct State {
     Spring lift;           // extra tilt for want of room
     bool buried = false;   // the camera went through a wall or the ground
     V eye;                 // where it was
-    float yaw_push = 0, pitch_push = 0;  // how fast the turning speeds change
+    float trail = 0;       // how much further back the camera is while he runs
     float lifted = 0;      // the tilt chosen to see over something
     int lift_hold = 0;
     Spring height;         // of the point looked at, above his feet
@@ -260,7 +266,7 @@ void start(V hero) {
             g->pitch = std::clamp(std::asin(std::clamp(-forward.z, -1.f, 1.f)), kMinPitch, 35 * kDegree);
         }
     }
-    g->yaw_rate = g->pitch_rate = g->yaw_push = g->pitch_push = 0;
+    g->yaw_rate = g->pitch_rate = g->trail = 0;
     g->anchor = g->hero = hero;
     g->x.snap(hero.x), g->y.snap(hero.y), g->z.snap(hero.z);
     g->soft_x.snap(hero.x), g->soft_y.snap(hero.y), g->soft_z.snap(hero.z);
@@ -281,6 +287,7 @@ void follow(V hero, std::int32_t state) {
         g->anchor = hero;
         g->x.snap(hero.x), g->y.snap(hero.y), g->z.snap(hero.z);
         g->soft_x.snap(hero.x), g->soft_y.snap(hero.y), g->soft_z.snap(hero.z);
+        g->trail = 0;
     }
     g->falling = hero.z - g->hero.z < -0.12f && hero.z - g->hero.z > -3.f;
     g->hero = hero;
@@ -292,7 +299,7 @@ void follow(V hero, std::int32_t state) {
     } else if (state == 2 || state == 0x73) {
         g->circle += (kNarrow - g->circle) * 0.04f;
     } else if (afloat(state) || (state >= 0x33 && state <= 0x35)) {
-        g->circle += (kNarrow * 0.5f - g->circle) * 0.04f;
+        g->circle += (kNarrow - g->circle) * 0.04f;
     }
     const float radius = g->circle * g->steadiness * (1 - g->over.at);  // aiming: right with him
     const float dx = hero.x - g->anchor.x, dy = hero.y - g->anchor.y, d = std::hypot(dx, dy);
@@ -320,22 +327,36 @@ void follow(V hero, std::int32_t state) {
     g->height.follow(swims ? 0.5f : g->afloat ? 1.5f : kPivotHeight, swims ? 0.3f : 0.5f);
     const float time = (swims ? 0.12f : 0.30f) - (swims ? 0.02f : 0.20f) * drop;
     g->z.follow(g->anchor.z, time), g->soft_z.follow(g->z.at, time * 0.6f);
-    const float soft = 0.11f * g->steadiness * (1 - 0.7f * g->over.at);
+    // Sideways right with him, so that he keeps his place in the picture.
+    const V before{g->soft_x.at, g->soft_y.at, 0};
+    const float soft = 0.035f * g->steadiness * (1 - 0.4f * g->over.at);
     g->x.follow(g->anchor.x, soft), g->y.follow(g->anchor.y, soft);
     g->soft_x.follow(g->x.at, soft), g->soft_y.follow(g->y.at, soft);
+    // Along the view more loosely.
+    const float along = (g->soft_x.at - before.x) * std::cos(g->yaw) + (g->soft_y.at - before.y) * std::sin(g->yaw);
+    g->trail = (g->trail + along) * std::exp(-1.f / kTrail);
+}
+
+// How far behind him the camera is left, less when he runs at it.
+float trailing() {
+    const float back = kMostTrail * std::tanh(g->trail / kMostTrail);
+    return (back > 0 ? back : back * 0.4f) * std::min(g->steadiness, 1.f) * (1 - std::clamp(g->over.at, 0.f, 1.f));
 }
 
 void turn(std::uint32_t data) {  // the follow camera's data, 0 while another is current
-    // The speed builds up and dies down on a curve, without a corner at either end, and never goes
-    // past zero: no swing back on release. Aiming answers quicker.
-    const float answer = 0.20f - 0.10f * std::clamp(g->over.at, 0.f, 1.f);
-    auto ease = [answer](float& rate, float& push, float wanted) {
-        Spring s{rate, push};
-        s.follow(wanted, answer);
-        if (wanted == 0 && (s.at * rate <= 0 || std::fabs(s.at) < 1e-4f)) {
-            s.snap(0);
+    const float build = kBuildUp + (kBuildUpAim - kBuildUp) * std::clamp(g->over.at, 0.f, 1.f);
+    auto ease = [build](float& rate, float wanted, float full) {
+        const float step = full * kTick / build;
+        if (rate * wanted >= 0 && std::fabs(wanted) > std::fabs(rate)) {
+            rate += std::clamp(wanted - rate, -step, step);
+            return;
         }
-        rate = s.at, push = s.speed;
+        // Slower, or the other way: through a stop first.
+        const float to = rate * wanted > 0 ? wanted : 0.f;
+        rate = to + (rate - to) * kStop;
+        if (std::fabs(rate - to) < full * 0.01f) {
+            rate = to;
+        }
     };
     const bool plain = g->asked > 0 && g->plain;
     const float sx = !plain && read<std::uint8_t>(g->mod->relocate(kInvertX)) != 0 ? -1.f : 1.f;
@@ -343,16 +364,16 @@ void turn(std::uint32_t data) {  // the follow camera's data, 0 while another is
     const float speed = 1 + (g->aim_speed - 1) * g->over.at;
     const bool led = data != 0 && (read<std::int32_t>(data + kLocks) & 1) != 0;
     if (!led) {
-        ease(g->yaw_rate, g->yaw_push, -g->stick_x * g->turn_speed * speed * sx);
+        ease(g->yaw_rate, -g->stick_x * g->turn_speed * speed * sx, g->turn_speed * speed);
     }
-    ease(g->pitch_rate, g->pitch_push, g->stick_y * g->tilt_speed * speed * sy);
+    ease(g->pitch_rate, g->stick_y * g->tilt_speed * speed * sy, g->tilt_speed * speed);
 
     // Where the level itself turns the camera (a camera volume), follow it.
     if (led) {
         const float ox = read<float>(data + kOrbit), oy = read<float>(data + kOrbit + 4);
         if (std::hypot(ox, oy) > 0.1f) {
             const float wanted = std::clamp(wrap(std::atan2(-oy, -ox) - g->yaw) * 1.5f, -kLevelTurn, kLevelTurn);
-            g->yaw_rate += (wanted - g->yaw_rate) * 0.05f, g->yaw_push = 0;
+            g->yaw_rate += (wanted - g->yaw_rate) * 0.05f;
         }
     }
     g->yaw = wrap(g->yaw + g->yaw_rate * kTick);
@@ -641,6 +662,7 @@ void update() {
     const V head = hero + V{0, 0, g->height.at};
     watch_fall(hero, head);
     V pivot{g->soft_x.at, g->soft_y.at, g->soft_z.at + g->height.at};
+    pivot = pivot - V{std::cos(g->yaw), std::sin(g->yaw), 0} * trailing();
     const float open = clear(head, pivot);
     const float slack = open < 1 ? open * 0.8f : 1.f;
     g->slack.follow(slack, slack < g->slack.at ? 0.16f : 0.5f);
@@ -694,7 +716,7 @@ void settings() {
     };
     g->enabled = g->mod->setting<bool>("enabled");
     g->steady_jumps = g->mod->setting<bool>("steady_jumps");
-    g->distance = kOwnDistance * whole("distance", 100, 200) / 100;
+    g->distance = kOwnDistance * whole("distance", 80, 200) / 100;
     g->turn_speed = whole("turn_speed", 40, 360) * kDegree;
     g->tilt_speed = whole("tilt_speed", 30, 240) * kDegree;
     g->steadiness = whole("steadiness", 0, 200) / 100;
@@ -756,7 +778,7 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("calm-camera", "0.5.0", load)
+OPENRAC_MOD_CPP("calm-camera", "0.6.0", load)
 
 extern "C" OPENRAC_MOD_EXPORT void openrac_mod_unload() {
     if (g) {
