@@ -8,7 +8,7 @@ A modern third-person camera for Ratchet & Clank on [OpenRAC](https://github.com
 - **Steady through jumps.** It keeps its height while Ratchet jumps and eases to the new ground when he lands.
 - **Smooth in water.** The same camera follows him into the water, afloat and diving, without changing view or crossing the surface back and forth.
 - **Modern stick.** Turning builds up over a third of a second and stops at once.
-- **Gentle near walls.** It rises to look over obstacles before it moves closer, and Ratchet turns see-through when it is right behind him.
+- **Calm near walls.** It sees a wall coming and climbs along it instead of rushing in. Turning towards a wall slows down while the camera makes room, and never turns back by itself. Ratchet turns see-through when it is right behind him.
 - **Calm falls.** When Ratchet drops past an edge, it stays up there and watches him go down.
 
 ## Needs
@@ -37,7 +37,8 @@ It is tuned for OpenRAC's Field of View at 90. The game's own invert options app
 
 ## Known limits
 
-- In very narrow places the camera still comes near Ratchet, and a wall may hide him for a moment.
+- Under low ceilings the camera still comes near Ratchet, slowly, and a wall may hide him for a moment.
+- With his back to a wall you look down on him from above.
 - Modern Controls' pause-menu slider and first-person aim speed are not replaced.
 - Tested on a few levels only.
 
