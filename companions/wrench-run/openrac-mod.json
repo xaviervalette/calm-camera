@@ -1,0 +1,32 @@
+{
+  "format": 2,
+  "id": "wrench-run",
+  "name": "Wrench on the Run",
+  "version": "0.8.0",
+  "author": "xaviervalette",
+  "description": "With the wrench in hand, hold L2 (LT): the camera comes over his shoulder, Ratchet faces where it looks and moves freely any way, and a reticle in the middle of the screen shows where his wrench would go. Square (X) throws it there, on the ground and in the air, and it comes back to his hand wherever he is.",
+  "license": "GPL-3.0-or-later",
+  "api": "1.42",
+  "games": { "rac1": ["ntsc"] },
+  "plugin": { "macos-arm64": "lib/macos-arm64/wrench_run.dylib" },
+  "load": { "after": ["rac1-enhanced-movement", "calm-camera", "shoulder-aim"] },
+  "hooks": ["rac1.player.enter_move_state", "rac1.player.update_movement"],
+  "settings": [
+    { "key": "enabled", "name": "Wrench on the Run", "type": "bool", "default": true,
+      "description": "Off: L2 only strafes and Ratchet stands still to throw, as in the original." },
+    { "key": "reticle", "name": "Reticle", "type": "bool", "default": true,
+      "description": "Shows where the wrench would go while L2 is held." },
+    { "key": "aim", "name": "Aim at enemies", "type": "bool", "default": true,
+      "description": "The wrench goes to an enemy or crate right by the reticle. Off: only straight for it." },
+    { "key": "shoulder", "name": "Over the shoulder", "type": "bool", "default": true,
+      "description": "While L2 is held the camera comes nearer, with Ratchet on the left of the picture. Needs Calm Camera." },
+    { "key": "strafe", "name": "Strafe", "type": "bool", "default": true,
+      "description": "While L2 is held Ratchet faces where the camera looks. Needs Enhanced movement, its strafe button on L2 or R2, or on L2." },
+    { "key": "brake", "name": "Slower on enemies (%)", "type": "int", "default": 50, "min": 0, "max": 80, "step": 5,
+      "description": "How much the right stick slows with the reticle on an enemy or close to it. The view never moves by itself. 0: not at all." },
+    { "key": "side", "name": "Side (hundredths)", "type": "int", "default": 140, "min": -200, "max": 200, "step": 5,
+      "description": "How far left of the middle Ratchet stands. Below 0: to the right." },
+    { "key": "distance", "name": "Distance (tenths)", "type": "int", "default": 37, "min": 20, "max": 60, "step": 1,
+      "description": "How far behind him the camera sits while L2 is held." }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "format": 2,
+  "id": "shoulder-aim",
+  "name": "Shoulder Aim",
+  "version": "0.4.0",
+  "author": "xaviervalette",
+  "description": "Hold L2 with a weapon out: the camera comes over Ratchet's shoulder and the shots go to the reticle. What he throws lands there, near or far, and a ring on the ground shows where. R2 or Circle fires. Needs Calm Camera, and a strafe mod on L2.",
+  "license": "GPL-3.0-or-later",
+  "api": "1.42",
+  "games": { "rac1": ["ntsc"] },
+  "plugin": { "macos-arm64": "lib/macos-arm64/shoulder_aim.dylib" },
+  "requires": [ { "id": "calm-camera", "version": ">=0.4.0" } ],
+  "load": { "after": ["calm-camera", "rac1-enhanced-movement", "lock-strafe"] },
+  "hooks": ["rac1.weapon.blaster.pick_target", "rac1.weapon.ryno.pick_target", "rac1.item.give", "rac1.moby.hero_bomb.update", "rac1.moby.mine.update", "rac1.moby.bomb_230.update", "rac1.moby.thrown_object.update"],
+  "settings": [
+    { "key": "enabled", "name": "Shoulder Aim", "type": "bool", "default": true,
+      "description": "Off: L2, R2 and the weapons work as before." },
+    { "key": "distance", "name": "Distance (tenths)", "type": "int", "default": 37, "min": 15, "max": 60, "step": 1,
+      "description": "How far behind Ratchet the camera sits while aiming." },
+    { "key": "side", "name": "Side (hundredths)", "type": "int", "default": 140, "min": -200, "max": 200, "step": 5,
+      "description": "How far to Ratchet's right. Below 0: his left shoulder." },
+    { "key": "speed", "name": "Aiming speed (%)", "type": "int", "default": 70, "min": 20, "max": 100, "step": 5,
+      "description": "The right stick while aiming, against its usual speed." },
+    { "key": "plain", "name": "Reticle follows the stick", "type": "bool", "default": true,
+      "description": "Right looks right and up looks up while aiming. Off: the game's own invert options apply." },
+    { "key": "assist", "name": "Aim assist (tenths of a degree)", "type": "int", "default": 30, "min": 0, "max": 80, "step": 5,
+      "description": "How near the reticle has to be to an enemy for the shots to go to it. 0: only straight at it. What he throws has none." },
+    { "key": "brake", "name": "Slower on enemies (%)", "type": "int", "default": 50, "min": 0, "max": 80, "step": 5,
+      "description": "How much the right stick slows with the reticle on an enemy or close to it. The view never moves by itself. 0: not at all." },
+    { "key": "lend", "name": "Give the Blaster", "type": "bool", "default": true,
+      "description": "Gives Ratchet the Blaster if he has none, to try the aiming. He keeps it once the game is saved." }
+  ]
+}

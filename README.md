@@ -8,7 +8,7 @@ A modern third-person camera for Ratchet & Clank on [OpenRAC](https://github.com
 - **Steady through jumps.** It keeps its height while Ratchet jumps and eases to the new ground when he lands.
 - **Smooth in water.** The same camera follows him into the water, afloat and diving, without changing view or crossing the surface back and forth.
 - **Modern stick.** Turning builds up over a third of a second and stops at once.
-- **Calm in tight places.** The distance and the height of the view belong to the place: in a corridor or a small room the camera settles nearer and a little higher, slowly, and stays so. Near a wall it comes nearer gradually, without climbing or tipping over, and your turn is never slowed down. Ratchet turns see-through when it is right behind him.
+- **Keeps its distance.** Walls, steps and objects no longer push the camera towards Ratchet: it goes through them, and what stands between it and him is drawn mostly transparent. Setting "See through walls"; off, walls bring the camera nearer as before.
 - **Calm falls.** When Ratchet drops past an edge, it stays up there and watches him go down.
 
 ## Needs
@@ -29,7 +29,7 @@ In the launcher, open **Mods**, choose **Add from a link** and paste `https://gi
 | Calm Camera | on | Off: the game's own camera |
 | Distance | 100 % | 100 is the game's own distance |
 | Horizontal speed | 180 °/s | With the stick pushed fully |
-| Vertical speed | 110 °/s | With the stick pushed fully |
+| Vertical speed | 75 °/s | With the stick pushed fully |
 | Steadiness | 100 % | How far Ratchet can move before the camera follows. 0 sticks to him |
 | Steady jumps | on | Keeps the camera's height during jumps |
 
@@ -37,8 +37,8 @@ It is tuned for OpenRAC's Field of View at 90. The game's own invert options app
 
 ## Known limits
 
-- In a corner, under a low ceiling or with his back to a wall, the camera still comes very near Ratchet.
-- Some walls and posts of the game have no collision: the camera cannot know about them, and they may fill the picture for a moment.
+- With the camera outside a cave or a building, the sky may show through the opening beside Ratchet.
+- Transparent walls work below the mod API, inside the Vulkan renderer (the launcher's default on macOS). With another renderer, or an OpenRAC that changed there, walls bring the camera nearer as before.
 - After a long fall past an edge, the view cuts to behind him once he has landed.
 - Modern Controls' pause-menu slider and first-person aim speed are not replaced.
 - Tested on a few levels only.
